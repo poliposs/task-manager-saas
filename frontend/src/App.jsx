@@ -7,7 +7,13 @@ function App() {
 
   useEffect(() => {
     fetch(`${import.meta.env.VITE_API_URL}/health`)
-      .then((response) => response.json())  
+      .then((response) => {
+        // fetch only rejects on network errors, so check HTTP status ourselves
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`)
+        }
+        return response.json()
+      })
       .then((data) => setHealthStatus(data.status))
       .catch((err) => setError(err.message))
   }, [])
