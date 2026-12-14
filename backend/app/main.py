@@ -1,25 +1,33 @@
-import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI()
+from app.core.config import settings
+from app.core.database import Base, engine
 
-allowed_origins = [
-    origin.strip()
-    for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",")
-]
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Create any missing tables on startup (simple alternative to migrations)
+    Base.metadata.create_all(bind=engine)
+    yield
+
+
+app = FastAPI(title="Task Manager API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins,
-    allow_methods=["*"],
+    allow_origins=settings.allowed_origins,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
 
 @app.get("/")
 async def root():
     return {"message": "Hello, welcome to Task Manager API!"}
+
 
 @app.get("/health")
 async def health_check():
