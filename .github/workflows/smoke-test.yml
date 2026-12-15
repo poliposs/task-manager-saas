@@ -1,0 +1,51 @@
+name: Smoke test (live deployment)
+
+# Runs after CI passes on main (that's when Railway starts deploying),
+# and can also be started by hand from the Actions tab.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  smoke-test:
+    name: Smoke test live app
+    # Only run if CI actually passed (or if started by hand)
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      SMOKE_BACKEND_URL: ${{ vars.BACKEND_URL }}
+      SMOKE_FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Wait for Railway to finish deploying
+        run: |
+          # Give Railway time to build and swap in the new version,
+          # then wait until the backend answers /health
+          sleep 120
+          for i in $(seq 1 30); do
+            if curl -fsS "$SMOKE_BACKEND_URL/health"; then
+              echo " -> backend is up"
+              exit 0
+            fi
+            echo "Waiting for backend... ($i/30)"
+            sleep 10
+          done
+          echo "Backend never became healthy"
+          exit 1
+
+      - name: Run smoke tests against the live app
+        run: python -m pytest tests/smoke -v
