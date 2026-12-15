@@ -37,12 +37,20 @@ def client(db_session):
     app.dependency_overrides.clear()
 
 
-@pytest.fixture
-def auth_headers(client):
+def _register_and_login(client, email: str) -> dict:
     """Register + log in a user, return headers with their token."""
-    client.post("/auth/register", json={"email": "alice@example.com", "password": "password123"})
-    response = client.post(
-        "/auth/login", json={"email": "alice@example.com", "password": "password123"}
-    )
+    client.post("/auth/register", json={"email": email, "password": "password123"})
+    response = client.post("/auth/login", json={"email": email, "password": "password123"})
     token = response.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def auth_headers(client):
+    return _register_and_login(client, "alice@example.com")
+
+
+@pytest.fixture
+def other_auth_headers(client):
+    """A second user, for checking users can't see each other's data."""
+    return _register_and_login(client, "mallory@example.com")
