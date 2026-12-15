@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import app.models  # noqa: F401  (registers all models with Base before create_all)
 from app.core.config import settings
 from app.core.database import Base, engine
-from app.routers import auth
+from app.routers import auth, projects, tasks
 
 
 @asynccontextmanager
@@ -26,7 +26,8 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
-
+app.include_router(projects.router)
+app.include_router(tasks.router)
 
 @app.get("/")
 async def root():
