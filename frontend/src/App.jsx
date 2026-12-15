@@ -1,35 +1,29 @@
-import { useState, useEffect } from 'react'
-import './App.css'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import NavBar from './components/NavBar'
+import ProtectedRoute from './components/ProtectedRoute'
+import DashboardPage from './pages/DashboardPage'
+import LoginPage from './pages/LoginPage'
+import RegisterPage from './pages/RegisterPage'
+import TasksPage from './pages/TasksPage'
 
-function App() {
-  const [healthStatus, setHealthStatus] = useState(null)
-  const [error, setError] = useState(null)
-
-  useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_URL}/health`)
-      .then((response) => {
-        // fetch only rejects on network errors, so check HTTP status ourselves
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`)
-        }
-        return response.json()
-      })
-      .then((data) => setHealthStatus(data.status))
-      .catch((err) => setError(err.message))
-  }, [])
-
+export default function App() {
   return (
     <>
-      <h1>Welcome to Task Manager</h1>
-      {error ? (
-        <p>Error: {error}</p>
-      ) : healthStatus === null ? (
-        <p>Checking backend…</p>
-      ) : (
-        <p>Backend status: {healthStatus}</p>
-      )}
+      <NavBar />
+      <main className="container pb-5">
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+
+          {/* Everything inside here needs a logged-in user */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/tasks" element={<TasksPage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/tasks" replace />} />
+        </Routes>
+      </main>
     </>
   )
 }
-
-export default App
