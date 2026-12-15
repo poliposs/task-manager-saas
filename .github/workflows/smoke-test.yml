@@ -22,6 +22,16 @@ jobs:
       SMOKE_BACKEND_URL: ${{ vars.BACKEND_URL }}
       SMOKE_FRONTEND_URL: ${{ vars.FRONTEND_URL }}
     steps:
+      - name: Check live URLs are configured
+        working-directory: .
+        run: |
+          if [ -z "$SMOKE_BACKEND_URL" ] || [ -z "$SMOKE_FRONTEND_URL" ]; then
+            echo "::error::Set BACKEND_URL and FRONTEND_URL under Settings > Secrets and variables > Actions > Variables"
+            exit 1
+          fi
+          echo "Backend:  $SMOKE_BACKEND_URL"
+          echo "Frontend: $SMOKE_FRONTEND_URL"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
