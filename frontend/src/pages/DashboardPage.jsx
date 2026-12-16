@@ -26,7 +26,7 @@ export default function DashboardPage() {
   return (
     <>
       <div className="d-flex align-items-center mb-4">
-        <h1 className="h3 mb-0 me-auto">Dashboard</h1>
+        <h1 className="h3 mb-0 me-auto">My Dashboard</h1>
         <select className="form-select form-select-sm w-auto" value={weeks}
           onChange={(e) => setWeeks(Number(e.target.value))}>
           <option value={4}>Last 4 weeks</option>
