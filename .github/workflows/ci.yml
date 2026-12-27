@@ -1,47 +1,75 @@
 name: CI
 
-# Runs on every push to main and every pull request.
-# Railway's "Wait for CI" only deploys once this whole workflow passes.
+# Runs on every push (any branch) and on pull requests into main.
+# Railway's "Wait for CI" only deploys main once this whole workflow passes.
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
     branches: [main]
 
+# A newer push to the same branch cancels the older run (never on main)
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
-  backend-tests:
-    name: Backend tests (unit + integration)
+  backend:
+    name: Backend lint + tests (SQLite and Postgres)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
+    services:
+      # The same database as production, so Postgres-only problems show up here
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tm
+          POSTGRES_PASSWORD: tm
+          POSTGRES_DB: taskmanager_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tm"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: backend/requirements*.txt
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
 
-      - name: Run tests
+      - name: Lint
+        run: ruff check .
+
+      - name: Tests on SQLite
         run: python -m pytest -v
 
-  frontend-build:
-    name: Frontend lint + build
+      - name: Tests on Postgres
+        run: python -m pytest -q
+        env:
+          TEST_DATABASE_URL: postgresql://tm:tm@localhost:5432/taskmanager_test
+
+  frontend:
+    name: Frontend lint + tests + build
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: npm
@@ -52,6 +80,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Tests
+        run: npm test
 
       - name: Build
         run: npm run build
