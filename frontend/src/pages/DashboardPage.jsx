@@ -1,7 +1,9 @@
+import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api/client'
-import StatCard from '../components/StatCard'
 import WeeklyChart from '../components/WeeklyChart'
+import { localTimeZone } from '../utils/dates'
 
 const percent = (rate) => `${Math.round(rate * 100)}%`
 
@@ -12,82 +14,151 @@ export default function DashboardPage() {
   const [error, setError] = useState(null)
 
   useEffect(() => {
+    const controller = new AbortController()
     api
-      .analyticsSummary(weeks)
-      .then(setSummary)
-      .catch((err) => setError(err.message))
+      .analyticsSummary({ weeks, tz: localTimeZone() }, { signal: controller.signal })
+      .then((data) => {
+        setSummary(data)
+        setError(null)
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') setError(err.message)
+      })
+    return () => controller.abort()
   }, [weeks])
 
-  if (error) return <div className="alert alert-danger">{error}</div>
+  const header = (
+    <header className="page-header">
+      <div>
+        <h1 className="page-title">Dashboard</h1>
+        <p className="page-subtitle">How your tasks are going</p>
+      </div>
+      <select
+        className="form-select form-select-sm w-auto"
+        aria-label="Time period"
+        value={weeks}
+        onChange={(e) => setWeeks(Number(e.target.value))}
+      >
+        <option value={4}>Last 4 weeks</option>
+        <option value={8}>Last 8 weeks</option>
+        <option value={12}>Last 12 weeks</option>
+      </select>
+    </header>
+  )
+
+  if (error && !summary) {
+    return (
+      <div className="page">
+        {header}
+        <div className="form-error" role="alert">{error}</div>
+      </div>
+    )
+  }
   if (!summary) {
-    return <div className="text-center py-5"><div className="spinner-border text-primary" /></div>
+    return (
+      <div className="page">
+        {header}
+        <div className="page-loading">
+          <div className="spinner-border" role="status">
+            <span className="visually-hidden">Loading dashboard</span>
+          </div>
+        </div>
+      </div>
+    )
   }
 
+  const { status_counts: counts, total_tasks: total } = summary
+  const segments = [
+    { key: 'done', label: 'Done', value: counts.done },
+    { key: 'in_progress', label: 'In progress', value: counts.in_progress },
+    { key: 'todo', label: 'To do', value: counts.todo },
+  ]
+  const attention = [
+    { key: 'overdue', label: 'Overdue', value: summary.overdue_tasks, to: '/tasks?filter=overdue' },
+    { key: 'today', label: 'Due today', value: summary.due_today, to: '/tasks?filter=today' },
+    { key: 'upcoming', label: 'Due in the next 7 days', value: summary.due_this_week, to: '/tasks?filter=upcoming' },
+  ]
+
   return (
-    <>
-      <div className="d-flex align-items-center mb-4">
-        <h1 className="h3 mb-0 me-auto">My Dashboard</h1>
-        <select className="form-select form-select-sm w-auto" value={weeks}
-          onChange={(e) => setWeeks(Number(e.target.value))}>
-          <option value={4}>Last 4 weeks</option>
-          <option value={8}>Last 8 weeks</option>
-          <option value={12}>Last 12 weeks</option>
-        </select>
-      </div>
+    <div className="page dashboard">
+      {header}
 
-      <div className="row g-3 mb-4">
-        <div className="col-6 col-lg-3">
-          <StatCard label="Total tasks" value={summary.total_tasks} />
-        </div>
-        <div className="col-6 col-lg-3">
-          <StatCard label="Completed" value={summary.completed_tasks} variant="success" />
-        </div>
-        <div className="col-6 col-lg-3">
-          <StatCard label="Overdue" value={summary.overdue_tasks}
-            variant={summary.overdue_tasks ? 'danger' : 'secondary'} />
-        </div>
-        <div className="col-6 col-lg-3">
-          <StatCard label="Completion rate" value={percent(summary.completion_rate)} variant="info"
-            hint={`${summary.status_counts.todo} to do · ${summary.status_counts.in_progress} in progress`} />
-        </div>
-      </div>
-
-      <div className="row g-4">
-        <div className="col-lg-7">
-          <div className="card shadow-sm h-100">
-            <div className="card-body">
-              <h2 className="h5 mb-3">Tasks completed per week</h2>
-              <WeeklyChart weeks={summary.completed_per_week} />
-            </div>
-          </div>
-        </div>
-
-        <div className="col-lg-5">
-          <div className="card shadow-sm h-100">
-            <div className="card-body">
-              <h2 className="h5 mb-3">Completion rate by project</h2>
-              {summary.projects.length === 0 ? (
-                <p className="text-muted mb-0">Create a project to see its progress here.</p>
-              ) : (
-                summary.projects.map((project) => (
-                  <div key={project.project_id ?? 'none'} className="mb-3">
-                    <div className="d-flex justify-content-between small mb-1">
-                      <span className="fw-semibold">{project.project_name}</span>
-                      <span className="text-muted">
-                        {project.completed}/{project.total} · {percent(project.completion_rate)}
-                      </span>
-                    </div>
-                    <div className="progress" style={{ height: 10 }}>
-                      <div className="progress-bar bg-success"
-                        style={{ width: percent(project.completion_rate) }} />
-                    </div>
-                  </div>
-                ))
+      <section className="dash-section dash-progress" aria-labelledby="progress-heading">
+        <h2 id="progress-heading" className="dash-lead">
+          {total === 0
+            ? 'No tasks yet'
+            : `${summary.completed_tasks} of ${total} ${total === 1 ? 'task' : 'tasks'} done`}
+        </h2>
+        {total > 0 && (
+          <>
+            <div className="status-bar" role="img" aria-label={segments.map((s) => `${s.label}: ${s.value}`).join(', ')}>
+              {segments.map((s) =>
+                s.value > 0 ? (
+                  <span key={s.key} className={`status-bar__part status-bar__part--${s.key}`} style={{ flexGrow: s.value }} />
+                ) : null,
               )}
             </div>
-          </div>
-        </div>
+            <ul className="status-legend">
+              {segments.map((s) => (
+                <li key={s.key}>
+                  <span className={`swatch swatch--${s.key}`} aria-hidden="true" />
+                  {s.label} <strong>{s.value}</strong>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {total === 0 && (
+          <p className="muted">
+            Your progress appears here once you <Link to="/tasks?new=1">add a task</Link>.
+          </p>
+        )}
+      </section>
+
+      <section className="dash-section" aria-labelledby="attention-heading">
+        <h2 id="attention-heading" className="dash-heading">Coming up</h2>
+        <ul className="attention-list">
+          {attention.map((item) => (
+            <li key={item.key}>
+              <Link to={item.to} className={`attention attention--${item.key}${item.value ? '' : ' attention--none'}`}>
+                <span className="attention__value">{item.value}</span>
+                <span className="attention__label">{item.label}</span>
+                <ChevronRight size={18} aria-hidden="true" className="attention__chevron" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="dash-columns">
+        <section className="dash-section" aria-labelledby="weekly-heading">
+          <h2 id="weekly-heading" className="dash-heading">Finished each week</h2>
+          <WeeklyChart weeks={summary.completed_per_week} />
+        </section>
+
+        <section className="dash-section" aria-labelledby="projects-heading">
+          <h2 id="projects-heading" className="dash-heading">Projects</h2>
+          {summary.projects.length === 0 ? (
+            <p className="muted mb-0">Group tasks into projects to compare their progress here.</p>
+          ) : (
+            <ul className="project-progress">
+              {summary.projects.map((project) => (
+                <li key={project.project_id ?? 'none'}>
+                  <div className="project-progress__row">
+                    <span className="project-progress__name">{project.project_name}</span>
+                    <span className="project-progress__numbers">
+                      {project.completed}/{project.total} <span className="muted">({percent(project.completion_rate)})</span>
+                    </span>
+                  </div>
+                  <div className="meter" aria-hidden="true">
+                    <span className="meter__fill" style={{ width: percent(project.completion_rate) }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
-    </>
+    </div>
   )
 }
