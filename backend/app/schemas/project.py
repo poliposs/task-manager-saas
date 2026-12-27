@@ -1,14 +1,21 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.validators import required_text
 
 
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
 
+    @field_validator("name")
+    @classmethod
+    def name_not_blank(cls, value: str) -> str:
+        return required_text(value, "Name")
 
-class ProjectUpdate(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+
+class ProjectUpdate(ProjectCreate):
+    pass
 
 
 class ProjectRead(BaseModel):

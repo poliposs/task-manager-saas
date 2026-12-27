@@ -26,6 +26,8 @@ class AnalyticsSummaryRead(BaseModel):
     total_tasks: int
     completed_tasks: int
     overdue_tasks: int
+    due_today: int
+    due_this_week: int
     completion_rate: float
     status_counts: dict[str, int]
     completed_per_week: list[WeekCountRead]

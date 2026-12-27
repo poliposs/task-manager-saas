@@ -1,5 +1,5 @@
 # Unit tests for the standalone analytics library (no database, no HTTP)
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -15,7 +15,7 @@ TODAY = date(2026, 12, 16)  # a Wednesday; its week starts Monday 14 Dec
 
 
 def done_on(day: date, project_id: int | None = None) -> TaskRecord:
-    completed_at = datetime(day.year, day.month, day.day, 12, 0, tzinfo=timezone.utc)
+    completed_at = datetime(day.year, day.month, day.day, 12, 0, tzinfo=UTC)
     return TaskRecord(status="done", completed_at=completed_at, project_id=project_id)
 
 
@@ -141,3 +141,29 @@ def test_build_summary_with_no_tasks():
     assert summary.completion_rate == 0.0
     assert summary.status_counts == {"todo": 0, "in_progress": 0, "done": 0}
     assert summary.projects == []
+
+# ---------- due_soon_count ----------
+
+def test_due_soon_counts_unfinished_tasks_due_in_the_window():
+    from analytics import due_soon_count
+
+    tasks = [
+        TaskRecord(status="todo", due_date=TODAY),  # due today
+        TaskRecord(status="todo", due_date=date(2026, 12, 22)),  # day 6 of 7
+        TaskRecord(status="todo", due_date=date(2026, 12, 23)),  # day 7: outside a 7-day window
+        TaskRecord(status="done", due_date=TODAY),  # done: not counted
+        TaskRecord(status="todo", due_date=date(2026, 12, 15)),  # overdue: not "due soon"
+        TaskRecord(status="todo"),  # no due date
+    ]
+    assert due_soon_count(tasks, TODAY, days=1) == 1
+    assert due_soon_count(tasks, TODAY, days=7) == 2
+
+
+def test_build_summary_includes_due_today_and_this_week():
+    tasks = [
+        TaskRecord(status="todo", due_date=TODAY),
+        TaskRecord(status="in_progress", due_date=date(2026, 12, 20)),
+    ]
+    summary = build_summary(tasks, {}, today=TODAY)
+    assert summary.due_today == 1
+    assert summary.due_this_week == 2

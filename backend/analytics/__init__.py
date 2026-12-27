@@ -6,13 +6,15 @@ in isolation and reused by any app.
 
 Public API:
     TaskRecord, ProjectStat, WeekCount, AnalyticsSummary
-    completed_per_week(), overdue_count(), completion_rate_by_project(), build_summary()
+    completed_per_week(), overdue_count(), due_soon_count(), completion_rate_by_project(),
+    build_summary()
 """
 
 from analytics.calculations import (
     build_summary,
     completed_per_week,
     completion_rate_by_project,
+    due_soon_count,
     overdue_count,
 )
 from analytics.models import AnalyticsSummary, ProjectStat, TaskRecord, WeekCount
@@ -24,6 +26,7 @@ __all__ = [
     "AnalyticsSummary",
     "completed_per_week",
     "overdue_count",
+    "due_soon_count",
     "completion_rate_by_project",
     "build_summary",
 ]

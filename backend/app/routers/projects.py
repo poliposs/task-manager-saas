@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -6,7 +6,6 @@ from app.core.deps import get_current_user
 from app.models.user import User
 from app.repositories.project_repository import ProjectRepository
 from app.schemas.project import ProjectCreate, ProjectRead, ProjectUpdate
-from app.services.exceptions import NotFoundError
 from app.services.project_service import ProjectService
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -39,10 +38,7 @@ def get_project(
     user: User = Depends(get_current_user),
     service: ProjectService = Depends(get_project_service),
 ):
-    try:
-        return service.get_project(project_id, user.id)
-    except NotFoundError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    return service.get_project(project_id, user.id)
 
 
 @router.patch("/{project_id}", response_model=ProjectRead)
@@ -52,10 +48,7 @@ def rename_project(
     user: User = Depends(get_current_user),
     service: ProjectService = Depends(get_project_service),
 ):
-    try:
-        return service.rename_project(project_id, user.id, data.name)
-    except NotFoundError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    return service.rename_project(project_id, user.id, data.name)
 
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -64,8 +57,5 @@ def delete_project(
     user: User = Depends(get_current_user),
     service: ProjectService = Depends(get_project_service),
 ):
-    try:
-        service.delete_project(project_id, user.id)
-    except NotFoundError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    service.delete_project(project_id, user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

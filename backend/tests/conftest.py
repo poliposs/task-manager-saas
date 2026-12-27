@@ -1,20 +1,32 @@
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+import os
 
-import app.models  # noqa: F401  (make sure all tables are registered)
-from app.core.database import Base, get_db
-from app.main import app
+# Fast, low-cost password hashing in tests (must be set before the app is imported)
+os.environ.setdefault("BCRYPT_ROUNDS", "4")
 
-# In-memory SQLite: fast, and a brand new empty database for every test.
-# StaticPool keeps the single in-memory connection alive across the test.
-test_engine = create_engine(
-    "sqlite://",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.orm import sessionmaker  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
+
+import app.models  # noqa: F401, E402  (make sure all tables are registered)
+from app.core.config import normalise_db_url  # noqa: E402
+from app.core.database import Base, enable_sqlite_foreign_keys, get_db  # noqa: E402
+from app.main import app  # noqa: E402
+
+# By default: in-memory SQLite, fast and a brand new empty database for every test.
+# Set TEST_DATABASE_URL to run the same tests against Postgres (CI does this).
+TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
+if TEST_DATABASE_URL:
+    test_engine = create_engine(normalise_db_url(TEST_DATABASE_URL))
+else:
+    # StaticPool keeps the single in-memory connection alive across the test
+    test_engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    enable_sqlite_foreign_keys(test_engine)  # behave like Postgres
 TestingSessionLocal = sessionmaker(bind=test_engine, autoflush=False, expire_on_commit=False)
 
 

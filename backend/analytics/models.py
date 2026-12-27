@@ -42,3 +42,5 @@ class AnalyticsSummary:
     status_counts: dict[str, int]
     completed_per_week: list[WeekCount] = field(default_factory=list)
     projects: list[ProjectStat] = field(default_factory=list)
+    due_today: int = 0
+    due_this_week: int = 0  # due in the next 7 days, including today

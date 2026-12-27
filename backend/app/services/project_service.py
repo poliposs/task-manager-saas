@@ -17,11 +17,11 @@ class ProjectService:
         return project
 
     def create_project(self, owner_id: int, name: str) -> Project:
-        return self.projects.create(owner_id, name.strip())
+        return self.projects.create(owner_id, name)
 
     def rename_project(self, project_id: int, owner_id: int, name: str) -> Project:
         project = self.get_project(project_id, owner_id)
-        return self.projects.update(project, name.strip())
+        return self.projects.update(project, name)
 
     def delete_project(self, project_id: int, owner_id: int) -> None:
         project = self.get_project(project_id, owner_id)

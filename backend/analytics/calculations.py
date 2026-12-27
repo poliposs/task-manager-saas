@@ -43,6 +43,21 @@ def overdue_count(tasks: Iterable[TaskRecord], today: date) -> int:
     )
 
 
+def due_soon_count(tasks: Iterable[TaskRecord], today: date, days: int = 7) -> int:
+    """Unfinished tasks due in the next `days` days, counting today as day 1.
+
+    Overdue tasks are not included; they are counted by overdue_count().
+    """
+    if days < 1:
+        raise ValueError("days must be at least 1")
+    last_day = today + timedelta(days=days - 1)
+    return sum(
+        1
+        for task in tasks
+        if not task.is_done and task.due_date is not None and today <= task.due_date <= last_day
+    )
+
+
 def completion_rate_by_project(
     tasks: Iterable[TaskRecord], project_names: Mapping[int, str]
 ) -> list[ProjectStat]:
@@ -101,4 +116,6 @@ def build_summary(
         status_counts=status_counts,
         completed_per_week=completed_per_week(tasks, today, weeks),
         projects=completion_rate_by_project(tasks, project_names),
+        due_today=due_soon_count(tasks, today, days=1),
+        due_this_week=due_soon_count(tasks, today, days=7),
     )
